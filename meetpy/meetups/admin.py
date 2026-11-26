@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.widgets import AdminTextareaWidget
+from django import forms
 from django.forms import ModelForm, TextInput
 from django.utils.html import format_html
 
@@ -115,6 +116,8 @@ class SpeakerAdmin(admin.ModelAdmin):
 
 
 class TalkAdminForm(ModelForm):
+    proposal_duration = forms.IntegerField(required=False, min_value=15)
+
     class Meta:
         model = models.Talk
         widgets = {
@@ -122,6 +125,15 @@ class TalkAdminForm(ModelForm):
         }
         exclude = []
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            duration = self.instance.proposal.duration
+        except models.TalkProposal.DoesNotExist:
+            self.fields["proposal_duration"].disabled = True
+        else:
+            if duration is not None:
+                self.fields["proposal_duration"].initial = duration
 
 class TalkAdmin(admin.ModelAdmin):
     list_display = ("title", "language", "meetup", "speakers_list", "proposal_date", "suspected_spam")
@@ -132,6 +144,15 @@ class TalkAdmin(admin.ModelAdmin):
         ("proposal__suspected_spam", admin.BooleanFieldListFilter),
     ]
     form = TalkAdminForm
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        try:
+            proposal = obj.proposal
+        except models.TalkProposal.DoesNotExist:
+            return
+        proposal.duration = form.cleaned_data["proposal_duration"]
+        proposal.save(update_fields=["duration"])
 
     @admin.display()
     def proposal_message(self, obj):
