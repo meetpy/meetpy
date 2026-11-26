@@ -60,6 +60,7 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
             'talk_language': 'pl',
             'speaker': self.speaker.id,
             'message': 'some comment',
+            'duration': '30',
         }
         request = self.factory.post(data=data)
 
@@ -88,6 +89,7 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
             'speaker_biography': 'short bio',
             'speaker_photo': files.create_inmemory_image(),
             'message': 'some comment',
+            'duration': '30',
         }
         request = self.factory.post(data=data)
 
@@ -116,6 +118,7 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
             'talk_description': 'some desc',
             'talk_language': 'pl',
             'speaker': self.speaker.id,
+            'duration': '30',
         }
         request = self.factory.post(data=data)
 
@@ -147,6 +150,7 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
             'talk_description': 'some desc',
             'talk_language': 'pl',
             'speaker': self.speaker.id,
+            'duration': '30',
             'message': '',
             'without_owner': False,
         }
@@ -167,6 +171,7 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
             'speaker': self.speaker.id,
             'message': '',
             'preferred_time': '',  # empty honey-pot value
+            'duration': '30',
         }
         request = self.factory.post(data=data)
 
@@ -189,6 +194,7 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
             'speaker': self.speaker.id,
             'message': '',
             'preferred_time': 'bot filled this',
+            'duration': '30',
         }
         request = self.factory.post(data=data)
 
@@ -205,6 +211,10 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
 
 class TalkProposalFormTest(TestCase):
 
+    def test_direct_model_creation_keeps_omitted_duration_null(self):
+        proposal = models.TalkProposal.objects.create(talk=TalkFactory())
+        self.assertIsNone(proposal.duration)
+
     def create_eligible_speaker(self):
         speaker = SpeakerFactory()
         meetup = MeetupFactory(date=datetime(2000, 1, 1))
@@ -213,7 +223,16 @@ class TalkProposalFormTest(TestCase):
         meetup.talks.add(talk)
         return speaker
 
-    def test_duration_is_optional_and_has_requested_label_and_placeholder(self):
+    def test_duration_initial_and_requested_label_and_placeholder(self):
+        form = forms.TalkProposalForm()
+        self.assertEqual(form['duration'].value(), 30)
+        self.assertEqual(form['duration'].label, 'Czas prezentacji (minuty)')
+        self.assertEqual(form['duration'].field.widget.attrs['placeholder'], '30')
+        rendered_form = str(form)
+        self.assertIn('Czas prezentacji (minuty)', rendered_form)
+        self.assertIn('placeholder="30"', rendered_form)
+
+    def test_duration_is_required(self):
         speaker = self.create_eligible_speaker()
         form = forms.TalkProposalForm(data={
             'talk_title': 'title',
@@ -221,14 +240,10 @@ class TalkProposalFormTest(TestCase):
             'talk_language': 'pl',
             'speaker': speaker.id,
             'without_owner': False,
+            'duration': '',
         })
-
-        self.assertTrue(form.is_valid())
-        self.assertEqual(form['duration'].label, 'Czas prezentacji (minuty)')
-        self.assertEqual(form['duration'].field.widget.attrs['placeholder'], '30')
-        rendered_form = str(form)
-        self.assertIn('Czas prezentacji (minuty)', rendered_form)
-        self.assertIn('placeholder="30"', rendered_form)
+        self.assertFalse(form.is_valid())
+        self.assertIn('duration', form.errors)
 
     def test_saves_supplied_duration(self):
         speaker = self.create_eligible_speaker()
@@ -246,7 +261,7 @@ class TalkProposalFormTest(TestCase):
 
         self.assertEqual(proposal.duration, 30)
 
-    def test_accepts_zero_duration(self):
+    def test_rejects_duration_below_minimum(self):
         speaker = self.create_eligible_speaker()
         form = forms.TalkProposalForm(data={
             'talk_title': 'title',
@@ -254,10 +269,11 @@ class TalkProposalFormTest(TestCase):
             'talk_language': 'pl',
             'speaker': speaker.id,
             'without_owner': False,
-            'duration': '0',
+            'duration': '14',
         })
 
-        self.assertTrue(form.is_valid())
+        self.assertFalse(form.is_valid())
+        self.assertIn('duration', form.errors)
 
     def test_rejects_negative_duration(self):
         speaker = self.create_eligible_speaker()
@@ -267,7 +283,7 @@ class TalkProposalFormTest(TestCase):
             'talk_language': 'pl',
             'speaker': speaker.id,
             'without_owner': False,
-            'duration': '-1',
+            'duration': '0',
         })
 
         self.assertFalse(form.is_valid())
@@ -285,6 +301,7 @@ class TalkProposalFormTest(TestCase):
             'talk_language': 'pl',
             'speaker': speaker.id,
             'without_owner': False,
+            'duration': '30',
         })
 
         self.assertTrue(form.is_valid())
@@ -301,6 +318,7 @@ class TalkProposalFormTest(TestCase):
                 'speaker_email': 'email@email.com',
                 'speaker_biography': 'short bio',
                 'without_owner': False,
+                'duration': '30',
             },
             files={
                 'speaker_photo': files.create_inmemory_image(),
@@ -316,6 +334,7 @@ class TalkProposalFormTest(TestCase):
             'talk_language': 'pl',
             'speaker_first_name': 'first',
             'without_owner': False,
+            'duration': '30',
         })
 
         self.assertFalse(form.is_valid())
@@ -328,6 +347,7 @@ def test_talk_is_valid_without_speaker():
             'talk_description': 'description',
             'talk_language': 'pl',
             'without_owner': True,
+            'duration': '30',
         }
     )
 

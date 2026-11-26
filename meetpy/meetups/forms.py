@@ -27,8 +27,9 @@ class TalkProposalForm(forms.ModelForm):
     without_owner = forms.BooleanField(required=False, initial=False)
     preferred_time = forms.CharField(required=False)
     duration = forms.IntegerField(
-        required=False,
-        min_value=0,
+        required=True,
+        initial=30,
+        min_value=15,
         label='Czas prezentacji (minuty)',
         widget=forms.NumberInput(attrs={'placeholder': '30'}),
     )
