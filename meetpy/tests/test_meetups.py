@@ -205,6 +205,74 @@ class TalkProposalCreateViewTest(testcases.ViewTestCase, assertions.StatusCodeAs
 
 class TalkProposalFormTest(TestCase):
 
+    def create_eligible_speaker(self):
+        speaker = SpeakerFactory()
+        meetup = MeetupFactory(date=datetime(2000, 1, 1))
+        talk = TalkFactory()
+        speaker.talks.add(talk)
+        meetup.talks.add(talk)
+        return speaker
+
+    def test_duration_is_optional_and_has_requested_label_and_placeholder(self):
+        speaker = self.create_eligible_speaker()
+        form = forms.TalkProposalForm(data={
+            'talk_title': 'title',
+            'talk_description': 'description',
+            'talk_language': 'pl',
+            'speaker': speaker.id,
+            'without_owner': False,
+        })
+
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form['duration'].label, 'Czas prezentacji (minuty)')
+        self.assertEqual(form['duration'].field.widget.attrs['placeholder'], '30')
+        rendered_form = str(form)
+        self.assertIn('Czas prezentacji (minuty)', rendered_form)
+        self.assertIn('placeholder="30"', rendered_form)
+
+    def test_saves_supplied_duration(self):
+        speaker = self.create_eligible_speaker()
+        form = forms.TalkProposalForm(data={
+            'talk_title': 'title',
+            'talk_description': 'description',
+            'talk_language': 'pl',
+            'speaker': speaker.id,
+            'without_owner': False,
+            'duration': '30',
+        })
+
+        self.assertTrue(form.is_valid())
+        proposal = form.save()
+
+        self.assertEqual(proposal.duration, 30)
+
+    def test_accepts_zero_duration(self):
+        speaker = self.create_eligible_speaker()
+        form = forms.TalkProposalForm(data={
+            'talk_title': 'title',
+            'talk_description': 'description',
+            'talk_language': 'pl',
+            'speaker': speaker.id,
+            'without_owner': False,
+            'duration': '0',
+        })
+
+        self.assertTrue(form.is_valid())
+
+    def test_rejects_negative_duration(self):
+        speaker = self.create_eligible_speaker()
+        form = forms.TalkProposalForm(data={
+            'talk_title': 'title',
+            'talk_description': 'description',
+            'talk_language': 'pl',
+            'speaker': speaker.id,
+            'without_owner': False,
+            'duration': '-1',
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('duration', form.errors)
+
     def test_accepts_when_existing_speaker_is_set_and_new_speaker_fields_are_not(self):
         speaker = SpeakerFactory()
         meetup = MeetupFactory(date=datetime(2000, 1, 1))

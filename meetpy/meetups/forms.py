@@ -26,6 +26,12 @@ class TalkProposalForm(forms.ModelForm):
     speaker_photo = forms.ImageField(required=False)
     without_owner = forms.BooleanField(required=False, initial=False)
     preferred_time = forms.CharField(required=False)
+    duration = forms.IntegerField(
+        required=False,
+        min_value=0,
+        label='Czas prezentacji (minuty)',
+        widget=forms.NumberInput(attrs={'placeholder': '30'}),
+    )
 
     if settings.RECAPTCHA_ENABLED:
         captcha = ReCaptchaField()
@@ -72,6 +78,7 @@ class TalkProposalForm(forms.ModelForm):
             )
         talk.speakers.add(speaker)
         talk_proposal.talk = talk
+        talk_proposal.duration = self.cleaned_data['duration']
         talk_proposal.suspected_spam = bool(self.cleaned_data.get('preferred_time'))
         talk_proposal.save()
         return talk_proposal
