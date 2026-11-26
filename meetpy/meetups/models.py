@@ -238,6 +238,7 @@ class TalkProposal(models.Model):
     message = models.TextField(blank=True)
     date_submitted = models.DateTimeField(auto_now_add=True)
     suspected_spam = models.BooleanField(default=False)
+    duration = models.PositiveIntegerField(null=True, blank=True)
 
     @property
     def message_md(self):
